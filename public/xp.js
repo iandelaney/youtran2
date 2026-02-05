@@ -60,10 +60,25 @@ async function fetchTranscript(){
     sbRight.textContent = url;
 
     const res = await fetch(url);
-    const data = await res.json();
 
-    if (!res.ok){
-      throw new Error(data?.error || "Failed to fetch transcript.");
+    // Some hosting errors return HTML, not JSON. Read as text first.
+    const raw = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      // leave data as null
+    }
+
+    if (!res.ok) {
+      const msg = (data && (data.error || data.details))
+        ? `${data.error || "Error"}${data.details ? ": " + data.details : ""}`
+        : `Request failed (${res.status}). ${raw.slice(0, 140)}`;
+      throw new Error(msg);
+    }
+
+    if (!data) {
+      throw new Error(`Unexpected response (not JSON). ${raw.slice(0, 140)}`);
     }
 
     outPlain.value = data.text || "";
